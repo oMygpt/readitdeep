@@ -205,7 +205,7 @@ export interface Paper {
     external_full_text_url?: string;
     source_provider?: string;
     oa_available?: boolean;
-    access_links?: { label: string; url: string }[];
+    access_links?: { label: string; url: string; kind?: 'search' }[] | null;
     parser?: 'mineru' | 'grobid' | 'paperdaily_markdown' | string;
     // Team sharing info
     shared_teams?: SharedTeamInfo[];

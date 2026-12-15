@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.core.store import store
+from app.services.pdf_intake import paper_links
 from app.core.database import async_session_maker
 from app.models.user import User
 from app.models.paper import Paper
@@ -51,6 +52,7 @@ class PaperDetail(BaseModel):
     resource_imported: bool = False
     source_provider: Optional[str] = None
     source_id: Optional[str] = None
+    access_links: list[dict]
     parser: Optional[str] = None  # 实际使用的解析器（mineru / grobid / …）
 
 
@@ -149,14 +151,17 @@ async def parse_paper_task(paper_id: str, file_path: str, file_content: bytes, f
             
         arxiv_id = extract_arxiv(markdown_content, filename)
         
+        # Imported identifiers take precedence over guesses from filenames or references.
+        record = store.get(paper_id) or {}
+        imported = record if record.get("source_provider") == "paperdaily" else {}
         # Update Paper with Content
         update_paper({
             "status": "completed",
             "title": (result.meta.get("title") or title)[:1000],
-            "doi": result.meta.get("doi") or None,
+            "doi": imported.get("doi") or result.meta.get("doi") or None,
             "markdown_content": markdown_content,
             "content_ready": True,
-            "arxiv_id": arxiv_id,
+            "arxiv_id": imported.get("arxiv_id") or arxiv_id,
             "parser": result.parser,
             "error_message": None # Clear previous errors
         })
@@ -410,6 +415,7 @@ async def get_paper(
         resource_imported=bool(paper.get("paperdaily_resource")),
         source_provider=paper.get("source_provider"),
         source_id=paper.get("source_id"),
+        access_links=paper_links(paper),
         parser=paper.get("parser"),
         content_ready=bool(paper.get("markdown_content")),
         has_original=bool(paper.get("file_path") and str(paper["file_path"]).lower().endswith(".pdf")),

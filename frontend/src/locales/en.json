@@ -344,6 +344,8 @@
         "save": "Save"
     },
     "open": {
+        "viewSource": "View original",
+        "searchTitle": "Search by title",
         "title": "Open papers from PaperDaily",
         "toLibrary": "Go to library",
         "paper": "Paper ID",

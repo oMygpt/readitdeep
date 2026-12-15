@@ -60,10 +60,18 @@ it('keeps the review answer on the landing page', async () => {
 });
 it('stops after an OA error and preserves the error on screen', async () => {
     vi.spyOn(seriesApi, 'importPapers').mockResolvedValue({ items: [item('one', true), item('two', true)] });
+    vi.mocked(libraryApi.list).mockResolvedValue({
+        items: [{ id: 'one', status: 'metadata', title: 'Paper one', oa_available: true,
+            access_links: [{ label: 'arXiv', url: 'https://arxiv.org/abs/1706.03762' }] }],
+        total: 1, page: 1, page_size: 100,
+    } as Awaited<ReturnType<typeof libraryApi.list>>);
     const fetch = vi.spyOn(seriesApi, 'fetchPdf').mockRejectedValue(new Error('OA unavailable'));
     const { router } = mount('/open?paper=one&paper=two');
     expect((await screen.findByRole('alert')).textContent).toBe('OA unavailable');
-    await screen.findByText('OA unavailable');
+    const link = await screen.findByRole('link', { name: /open.viewSource · arXiv/ });
+    expect(link.getAttribute('href')).toBe('https://arxiv.org/abs/1706.03762');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noreferrer');
     expect(router.state.location.pathname).toBe('/open');
     expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -119,4 +127,19 @@ it('requests a valid library page size with imported targets focused', async () 
     await screen.findByText('Review');
     await waitFor(() => expect(libraryApi.list).toHaveBeenCalledWith(expect.objectContaining({ page_size: 100, focus: 'one,two' })));
     expect(await screen.findByText(/成功 2，失败 0/)).toBeTruthy();
+});
+
+it('distinguishes title searches from direct sources on imported reviews', async () => {
+    vi.spyOn(seriesApi, 'importReview').mockResolvedValue({
+        job_id: 'job', status: 'done', question: 'Review', answer: '', items: [item('one')], total: 1, cited_total: 1,
+    });
+    vi.mocked(libraryApi.list).mockResolvedValue({
+        items: [{ id: 'one', status: 'metadata', title: 'No DOI', oa_available: false,
+            access_links: [{ kind: 'search', label: 'Google Scholar', url: 'https://scholar.google.com/scholar?q=No%20DOI' }] }],
+        total: 1, page: 1, page_size: 100,
+    } as Awaited<ReturnType<typeof libraryApi.list>>);
+    mount('/open?review=9');
+    const link = await screen.findByRole('link', { name: /open.searchTitle · Google Scholar/ });
+    expect(link.getAttribute('href')).toContain('q=No%20DOI');
+    expect(screen.queryByText(/open.viewSource/)).toBeNull();
 });

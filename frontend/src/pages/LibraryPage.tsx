@@ -2,6 +2,7 @@
  * Read it DEEP - Library Page (Redesigned with List View & Tags)
  */
 
+import PaperSourceLinks from '../components/PaperSourceLinks';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -657,6 +658,7 @@ export default function LibraryPage() {
                                                 <div className="text-xs text-slate-400 truncate">
                                                     {paper.filename} • {new Date(paper.created_at).toLocaleDateString()}
                                                 </div>
+                                                <PaperSourceLinks paper={paper} />
                                             </div>
                                         </div>
 
@@ -788,6 +790,7 @@ export default function LibraryPage() {
                                                     {paper.title || paper.filename}
                                                 </h3>
                                                 <p className="text-xs text-content-muted">{new Date(paper.created_at).toLocaleDateString()}</p>
+                                                <PaperSourceLinks paper={paper} />
                                             </div>
                                         </div>
 

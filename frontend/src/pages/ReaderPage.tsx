@@ -2,6 +2,7 @@
  * Read it DEEP - 阅读器页面 (Refined UI)
  */
 
+import PaperSourceLinks from '../components/PaperSourceLinks';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -1068,6 +1069,7 @@ function ReaderContent() {
                     <h2 className="text-xl font-medium text-slate-800">Processing Paper...</h2>
                     <p className="text-slate-500 mt-2">This may take a minute. Please wait.</p>
                 </div>
+                <PaperSourceLinks paper={paper} />
                 <button onClick={() => navigate('/library')} className="text-slate-400 hover:text-indigo-600 text-sm mt-4">Go back to Library</button>
             </div>
         );
@@ -1079,6 +1081,7 @@ function ReaderContent() {
                 <div className="w-12 h-12 text-red-400 font-bold text-3xl flex items-center justify-center border-2 border-red-200 rounded-full">!</div>
                 <h2 className="text-xl font-medium text-slate-800">Parsing Failed</h2>
                 <p className="text-slate-500">We couldn't process this paper.</p>
+                <PaperSourceLinks paper={paper} />
                 <button onClick={() => navigate('/library')} className="text-indigo-600 hover:underline">Return to Library</button>
             </div>
         );
@@ -1417,6 +1420,7 @@ function ReaderContent() {
                                 <h1 className="font-serif font-bold text-4xl text-content-main tracking-tight leading-[1.2] mb-6">
                                     {extractedTitle || paper?.title || paper?.filename || 'Untitled Document'}
                                 </h1>
+                                <PaperSourceLinks paper={paper} />
 
                                 {/* 解析来源：GROBID 只提取文字，不含图片与版面公式 */}
                                 {paper?.parser === 'grobid' && (

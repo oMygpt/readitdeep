@@ -45,16 +45,16 @@ class PaperSummary(BaseModel):
     arxiv_id: Optional[str] = None
     external_full_text_url: Optional[str] = None
     source_provider: Optional[str] = None
-    # 题录态：是否有开放获取 PDF 可自动抓取；没有时给出版商数据库链接
+    # A fetch candidate does not guarantee a successful download.
     oa_available: bool = False
     access_links: Optional[List[dict]] = None
 
 
 def _intake_hints(p: dict) -> dict:
-    if p["status"] != "metadata":
-        return {}
-    oa = bool(pdf_intake.oa_candidates(p))
-    return {"oa_available": oa, "access_links": None if oa else pdf_intake.access_links(p)}
+    return {
+        "oa_available": p["status"] == "metadata" and bool(pdf_intake.oa_candidates(p)),
+        "access_links": pdf_intake.paper_links(p),
+    }
 
 
 class LibraryResponse(BaseModel):

@@ -377,6 +377,10 @@ async def test_open_access_fetch_allowlist(pd, https_client, fake_parse, monkeyp
     r = await c.post(f"/api/v1/papers/{pid}/fetch-pdf", json={"confirm_price": PRICE}, headers=h)
     assert r.status_code == 502 and "白名单" in r.json()["detail"]
     assert seen == ["https://arxiv.org/pdf/1706.03762"]  # 没有跟随到白名单外
+    library = await c.get("/api/v1/library/", headers=h)
+    item = library.json()["items"][0]
+    expected = [{"label": "arXiv", "url": "https://arxiv.org/abs/1706.03762"}]
+    assert item["oa_available"] and item["access_links"] == expected
     seen.clear()
 
     def oa_ok(request):
@@ -389,6 +393,8 @@ async def test_open_access_fetch_allowlist(pd, https_client, fake_parse, monkeyp
     r = await c.post(f"/api/v1/papers/{pid}/fetch-pdf", json={"confirm_price": PRICE}, headers=h)
     assert r.status_code == 200, r.text
     assert store.get(pid)["pdf"]["sha256"] == hashlib.sha256(pdf).hexdigest() and pd.balance["pd-u1"] == 100 - PRICE
+    detail = await c.get(f"/api/v1/papers/{pid}", headers=h)
+    assert detail.json()["access_links"] == expected
     # 没有 OA 的论文
     pid2 = (await _import(c, h, ["doi:10.1/x"]))[0]["paper_id"]
     assert (await c.post(f"/api/v1/papers/{pid2}/fetch-pdf", json={}, headers=h)).status_code == 404
@@ -547,3 +553,23 @@ def test_access_links_by_doi_prefix():
     assert [l["label"] for l in cn] == ["知网"] and cn[0]["url"].startswith("https://kns.cnki.net/")
     assert pdf_intake.access_links({"title": "No DOI"})[0]["label"] == "Google Scholar"
     assert pdf_intake.access_links({"doi": "javascript:alert(1)"}) == []
+
+
+def test_source_links_are_independent_of_intake_status():
+    record = {
+        "source_provider": "paperdaily",
+        "doi": "10.1016/example",
+        "arxiv_id": "1706.03762v2",
+        "external_full_text_url": "https://public.example/paper",
+        "oa_pdf_url": "https://public.example/paper",
+    }
+    for status in ("metadata", "pdf_pending", "failed", "completed", "content_ready"):
+        assert [link["url"] for link in pdf_intake.paper_links({**record, "status": status})] == [
+            "https://doi.org/10.1016/example",
+            "https://arxiv.org/abs/1706.03762v2",
+            "https://public.example/paper",
+        ]
+    assert not pdf_intake.paper_links({"title": "Private upload"})
+    for url in ("javascript:alert(1)", "https://u:p@public.example", "https://[", "https://localhost/p"):
+        links = pdf_intake.access_links({"external_full_text_url": url, "title": "A test"})
+        assert len(links) == 1 and links[0]["kind"] == "search"

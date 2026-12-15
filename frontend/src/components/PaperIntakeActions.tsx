@@ -5,7 +5,7 @@
 
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, FileUp, Globe, Loader2, RotateCw } from 'lucide-react';
+import { FileUp, Globe, Loader2, RotateCw } from 'lucide-react';
 import type { Paper } from '../lib/api';
 import { seriesApi, withPriceConfirm } from '../lib/series';
 import { useBillingStatus } from './BillingBadge';
@@ -67,12 +67,6 @@ export default function PaperIntakeActions({ paper, compact = false, onDone }: P
                             {busy === 'fetch' ? <Loader2 className="w-3 h-3 animate-spin" /> : <Globe className="w-3 h-3" />}获取开放获取 PDF
                         </button>
                     )}
-                    {!canFetch && paper.access_links?.map((link) => (
-                        <a key={link.url} className={btn} href={link.url} target="_blank" rel="noopener noreferrer"
-                            title="来源链接提示，以落地页为准。下载 PDF 后可用「上传 PDF」入库">
-                            <ExternalLink className="w-3 h-3" />{link.label}
-                        </a>
-                    ))}
                 </>
             )}
             <input ref={fileRef} type="file" accept=".pdf,application/pdf" className="hidden" onChange={onFile} />

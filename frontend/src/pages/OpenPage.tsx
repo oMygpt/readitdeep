@@ -7,11 +7,12 @@
  *
  * 未登录时由 ProtectedRoute 送去 PaperDaily 登录并带回本页。导入题录免费；
  * 单篇且已可读时直接打开阅读器；否则自动抓取开放获取 PDF（主站要求确认价格时弹窗，取消则不再继续），
- * 然后直接进知识库并高亮这些论文。非开放获取的论文在知识库里给出版商数据库链接。
+ * 然后直接进知识库并高亮这些论文。论文来源链接独立于 PDF 获取状态。
  * 综述（review）导入仍停在本页，因为要展示综述正文；授权或导入失败也停在本页。
  * 链接里的标题只用作标签名，题录一律由服务端以用户授权回主站获取。
  */
 
+import PaperSourceLinks from '../components/PaperSourceLinks';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -208,16 +209,17 @@ export default function OpenPage() {
                                 const paper = item.paper_id ? papers.get(item.paper_id) : undefined;
                                 const ready = paper && (paper.content_ready || READY.includes(paper.status));
                                 return (
-                                    <li key={item.source_id} className="py-3 flex items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                            <p className="font-medium text-content-main truncate">{paper?.title || paper?.filename || item.source_id}</p>
+                                    <li key={item.source_id} className="py-3 flex flex-col sm:flex-row items-start justify-between gap-3">
+                                        <div className="min-w-0 max-w-full">
+                                            <p className="font-medium text-content-main break-words">{paper?.title || paper?.filename || item.source_id}</p>
+                                            {paper && <PaperSourceLinks paper={paper} />}
                                             {fetchErrors[item.source_id] && <p role="alert" className="text-xs text-error">{fetchErrors[item.source_id]}</p>}
                                             {item.status === 'error' && <p className="text-xs text-error">{item.error || t('open.notFound')}</p>}
                                             {paper && !ready && !['metadata', 'pdf_pending', 'failed'].includes(paper.status) && (
                                                 <p className="text-xs text-warning flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" />{t('open.processing')}</p>
                                             )}
                                         </div>
-                                        <div className="flex-shrink-0 max-w-[240px] flex flex-col items-end gap-2">
+                                        <div className="flex-shrink-0 max-w-full sm:max-w-[240px] flex flex-col items-start sm:items-end gap-2">
                                             {ready && (
                                                 <Link to={`/read/${paper!.id}`} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
                                                     <CheckCircle className="w-4 h-4" />{t('open.read')}

@@ -84,7 +84,7 @@ def oa_candidates(paper: dict) -> list[str]:
     return [u for u in urls if host_allowed(u)]
 
 
-# 非开放获取论文：按 DOI 前缀判断出版商数据库，给用户可点击的落地页（不代理、不抓取）
+# Publisher hints for browser navigation, independent of automatic PDF intake.
 PUBLISHERS: dict[str, str] = {
     "10.1016": "ScienceDirect", "10.1007": "SpringerLink", "10.1002": "Wiley", "10.1111": "Wiley",
     "10.1080": "Taylor & Francis", "10.1177": "SAGE", "10.1109": "IEEE Xplore", "10.1145": "ACM",
@@ -98,6 +98,22 @@ DOI = re.compile(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)?(10\.\d{4,9}/\S+)$", re
 CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
+def _source_host(url: str) -> str | None:
+    """Only display ordinary HTTPS links. Never fetch these URLs here."""
+    if not url or "\\" in url or re.search(r"[\s\x00-\x1f\x7f]", url):
+        return None
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname or ""
+        if parsed.scheme != "https" or parsed.username is not None or parsed.port not in (None, 443):
+            return None
+    except ValueError:
+        return None
+    if not re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", host) or host.endswith((".local", ".localhost")):
+        return None
+    return host
+
+
 def access_links(paper: dict) -> list[dict]:
     """论文题录 → 数据库落地页链接 [{label, url}]；DOI 走 doi.org 解析到出版商，中文题名附知网检索。"""
     links: list[dict] = []
@@ -106,12 +122,28 @@ def access_links(paper: dict) -> list[dict]:
         doi = m.group(1)
         name = PUBLISHERS.get(doi.split("/", 1)[0])
         links.append({"label": name or "DOI", "url": f"https://doi.org/{quote(doi, safe='/:;()._-')}"})
+    arxiv = (paper.get("arxiv_id") or "").strip()
+    if ARXIV_ID.fullmatch(arxiv):
+        links.append({"label": "arXiv", "url": f"https://arxiv.org/abs/{arxiv}"})
+    for key in ("external_full_text_url", "oa_pdf_url"):
+        url = (paper.get(key) or "").strip()
+        host = _source_host(url)
+        if not host or any(link["url"] == url for link in links):
+            continue
+        if m and host in {"doi.org", "dx.doi.org"}:
+            continue
+        links.append({"label": host, "url": url})
     title = (paper.get("title") or "").strip()
     if title and CJK.search(title):
-        links.append({"label": "知网", "url": f"https://kns.cnki.net/kns8s/defaultresult/index?kw={quote(title[:200])}"})
+        links.append({"kind": "search", "label": "知网", "url": f"https://kns.cnki.net/kns8s/defaultresult/index?kw={quote(title[:200])}"})
     if not links and title:
-        links.append({"label": "Google Scholar", "url": f"https://scholar.google.com/scholar?q={quote(title[:300])}"})
+        links.append({"kind": "search", "label": "Google Scholar", "url": f"https://scholar.google.com/scholar?q={quote(title[:300])}"})
     return links
+
+
+def paper_links(paper: dict) -> list[dict]:
+    """Keep local uploads private unless linked to a PaperDaily record."""
+    return access_links(paper) if paper.get("source_provider") == "paperdaily" else []
 
 
 def http_client() -> httpx.AsyncClient:  # 测试替换

@@ -374,6 +374,8 @@
         "getStarted": "立即开始"
     },
     "open": {
+        "viewSource": "查看原文",
+        "searchTitle": "按题名搜索",
         "title": "从 PaperDaily 打开论文",
         "toLibrary": "去知识库",
         "paper": "论文 ID",
